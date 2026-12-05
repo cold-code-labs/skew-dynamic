@@ -1,0 +1,198 @@
+---
+import Base from '../layouts/Base.astro';
+import Nav from '../components/Nav.astro';
+import Footer from '../components/Footer.astro';
+
+const facts = [
+  ['Target address', '1PWo3JeB9jrGwfHDNpdGK54CRas7fsVzXU'],
+  ['Key range', '0x400000000000000000 … 0x7fffffffffffffffff'],
+  ['Range size', '1,180,591,620,717,411,303,424 keys (≈1.18×10²¹)'],
+  ['Prize', '≈7.1 BTC'],
+  ['Public key', 'hidden — never exposed by a spend'],
+  ['Status', 'unsolved'],
+];
+
+const modes = [
+  { k: 'random', t: 'Uniform', d: 'A uniform scalar across the whole range, one full elliptic-curve multiply per candidate. The honest baseline — every key equally likely.' },
+  { k: 'skew', t: 'Skewed', d: 'A “hot” sub-window draws a configurable share of guesses. It only helps if the key happens to sit in the window; over an unknown key it just concentrates where you look.' },
+  { k: 'lucky', t: 'Lucky', d: 'Pick a random start, then walk a short sequential stride with one cheap point addition per key. Blends randomness with throughput — the trick BitCrack / keyhunt use. ~3.2× faster here.' },
+];
+---
+<Base
+  title="Bitcoin Puzzle #71 — Skew Dynamics · exercise 02"
+  description="Exercise 02 of Skew Dynamics: an honest, efficient participant in the public Bitcoin Puzzle #71 — lucky, skew and random key sampling in a 2^70 keyspace, with the odds measured plainly."
+  path="/bitcoin">
+  <Nav />
+
+  <!-- HEADER -->
+  <header class="b-hero dark">
+    <div class="container">
+      <div class="eyebrow">Exercise 02 · a true lottery</div>
+      <h1>Betting on <span class="hl">pure luck</span> — and measuring exactly how long a shot it is.</h1>
+      <p class="lede">Bitcoin Puzzle #71 is a public, funded challenge: the author deliberately placed a prize at
+        an address whose private key sits in a known range of <span class="mono">2⁷⁰</span> keys, and invited
+        anyone to search. Here randomness isn’t hiding a structure — it <em>is</em> the structure. So the
+        exercise is to build a correct, efficient, honest participant, and let the numbers speak.</p>
+      <div class="b-stats">
+        <div><span class="stat-num">≈1.18×10²¹</span><label>keys in the range</label></div>
+        <div><span class="stat-num">~1.2M</span><label>keys/sec, 8 cores, lucky mode</label></div>
+        <div><span class="stat-num">≈41M yrs</span><label>to cover the range at that rate</label></div>
+        <div><span class="stat-num">1 in 1.18×10²¹</span><label>chance per candidate — luck is the only lever</label></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- THE CHALLENGE -->
+  <section id="challenge">
+    <div class="container">
+      <div class="split">
+        <div class="reveal">
+          <div class="eyebrow">The challenge</div>
+          <h2>A deliberately weak key, in the open.</h2>
+          <p class="prose" style="color:var(--ink-soft)">Nothing here is an attack on anyone’s wallet. The puzzle’s author
+            funded the address on purpose, with a small-range key, as a public test of how far brute search can
+            reach. #71 is still unsolved — and because its public key was never exposed by a spend, the fast
+            method for these puzzles (Pollard’s Kangaroo, ~√range work) <strong>does not apply</strong>. It stays a
+            brute-force lottery.</p>
+        </div>
+        <div class="reveal">
+          <table class="tbl facts">
+            <tbody>
+              {facts.map(([k, v]) => (
+                <tr><th>{k}</th><td class="mono">{v}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider" />
+
+  <!-- THE HONEST MATH -->
+  <section id="math" style="background:var(--surface-2)">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="eyebrow">The honest math</div>
+        <h2>No amount of luck makes this likely. That’s allowed to be the finding.</h2>
+        <p class="lede">A five-minute run on 8 cores made 275,098,624 attempts — a <span class="mono">2.33×10⁻¹³</span>
+          slice of the range. Every candidate is an independent 1-in-10²¹ draw. “Lucky” mode is faster, not luckier:
+          the maths is explicit that it leaves the probability untouched.</p>
+      </div>
+      <div class="grid grid-3 figures">
+        <div class="card fig reveal"><span class="stat-num">275,098,624</span><label>keys tried in a 5-minute validation run</label></div>
+        <div class="card fig reveal"><span class="stat-num">≈917k → 1.2M</span><label>keys/sec aggregate, before and after tuning telemetry</label></div>
+        <div class="card fig reveal"><span class="stat-num">2.33×10⁻¹³</span><label>of the range covered in those five minutes</label></div>
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider" />
+
+  <!-- THE MODES -->
+  <section id="modes">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="eyebrow">The samplers</div>
+        <h2>Three ways to spend your guesses.</h2>
+        <p class="lede">The same idea as the football exercise — skew and sampling — turned on a search instead of a
+          market. None of them beats the odds; they only change how fast and where you look.</p>
+      </div>
+      <div class="grid grid-3 modes">
+        {modes.map(m => (
+          <div class="card mode reveal">
+            <span class="chip accent mono">{m.k}</span>
+            <h3>{m.t}</h3>
+            <p>{m.d}</p>
+          </div>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <hr class="divider" />
+
+  <!-- WHAT WAS BUILT -->
+  <section id="built" style="background:var(--surface-2)">
+    <div class="container">
+      <div class="split">
+        <div class="reveal prose">
+          <div class="eyebrow">What was built</div>
+          <h2>A participant you can trust to tell the truth.</h2>
+          <p>The hunter proves itself before every run and persists a win the instant it happens:</p>
+          <ul class="rules">
+            <li><strong>Correctness, checked.</strong> It re-derives known solved puzzle keys (#1, #40) and the stride invariant <span class="mono">(k+1)·G = k·G + G</span> on startup.</li>
+            <li><strong>Winner path, proven.</strong> A planted key inside the range is found end-to-end, writing and fsyncing <span class="mono">WINNER.json</span> (hex + WIF) in under a second — on every run.</li>
+            <li><strong>Bounded.</strong> Workers run at <span class="mono">nice 19</span> under a hard <span class="mono">RLIMIT_AS</span> RAM cap (1 GiB by default); peak was ~124 MiB.</li>
+            <li><strong>Instrumented.</strong> Per-worker JSONL telemetry — keys/sec, coverage, memory — plus a summary and an appended supervisor log.</li>
+          </ul>
+        </div>
+        <div class="reveal">
+          <div class="repro card">
+            <pre class="mono"><code># honest baseline, skew, or the faster lucky stride
+python3 benchmarks/puzzle71_hunt.py \
+  --mode lucky --duration 300 \
+  --workers 8 --mem-limit-mb 1024
+
+<span class="cmt"># prove the winner path on a planted key</span>
+python3 benchmarks/puzzle71_hunt.py \
+  --planted-offset 5000 --duration 60</code></pre>
+          </div>
+          <p class="muted" style="margin-top:14px;font-size:.9rem">Next: progressively longer sessions (5 min → 15 → 1 h → 24 h), run under supervision — for robustness and coverage, with no illusion about the odds.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CTA -->
+  <section id="cta" class="dark">
+    <div class="container">
+      <div class="section-head reveal" style="max-width:62ch">
+        <div class="eyebrow">Determined, not deluded</div>
+        <h2>I’m trying to win this one on luck — and I’ll show you the receipts.</h2>
+        <p class="lede">A lottery is still worth engineering well. The code is correct, the odds are stated, and
+          every run leaves a trail. If a key ever turns up, there’ll be a <span class="mono">WINNER.json</span> to prove it.</p>
+      </div>
+      <div class="hero-cta" style="display:flex;flex-wrap:wrap;gap:12px">
+        <a class="btn btn-primary" href="https://github.com/cold-code-labs/skew-dynamic" target="_blank" rel="noopener">The code ↗</a>
+        <a class="btn btn-ghost ghost-d" href="/football">Football exercise →</a>
+        <a class="btn btn-ghost ghost-d" href="/">Skew Dynamics home</a>
+      </div>
+    </div>
+  </section>
+
+  <Footer />
+</Base>
+<style>
+  .b-hero { padding: clamp(84px,13vh,150px) 0 clamp(52px,7vh,88px); position: relative; }
+  .b-hero h1 { max-width: 18ch; margin-top: 14px; }
+  .b-hero .hl { background: linear-gradient(120deg, var(--ice), #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .b-hero .lede { max-width: 60ch; margin-top: 8px; }
+  .b-stats { display: grid; grid-template-columns: repeat(2,1fr); gap: 22px 30px; margin-top: 48px; padding-top: 28px; border-top: 1px solid #1d3a5f; }
+  .b-stats .stat-num { display: block; font-size: clamp(1.4rem,3vw,2rem); color: #fff; }
+  .b-stats label { display: block; font-size: .8rem; color: #8fa8c4; margin-top: 4px; max-width: 24ch; }
+  @media (min-width: 760px) { .b-stats { grid-template-columns: repeat(4,1fr); } }
+
+  .facts th { font-family: var(--mono); font-size: .76rem; letter-spacing: .02em; text-transform: none; color: var(--ink-faint); white-space: nowrap; vertical-align: top; width: 38%; }
+  .facts td { font-size: .82rem; color: var(--ink); word-break: break-all; }
+
+  .figures .fig { padding: 24px 22px; }
+  .fig .stat-num { display: block; font-size: 1.7rem; color: var(--accent); }
+  .fig label { display: block; font-size: .85rem; color: var(--ink-soft); margin-top: 6px; }
+
+  .modes .mode { padding: 24px 22px; }
+  .mode h3 { margin: 12px 0 .4em; }
+  .mode p { color: var(--ink-soft); font-size: .95rem; margin: 0; }
+
+  .rules { list-style: none; padding: 0; margin: 1em 0 0; display: grid; gap: 14px; }
+  .rules li { padding-left: 20px; position: relative; color: var(--ink-soft); }
+  .rules li::before { content: '—'; position: absolute; left: 0; color: var(--accent); }
+
+  .repro { padding: 8px 18px; overflow-x: auto; background: #0e2342; border-color: #1d3a5f; }
+  .repro pre { margin: 0; }
+  .repro code { color: #d8e6f5; font-size: .84rem; line-height: 1.7; white-space: pre; }
+  .repro .cmt { color: #6f87a4; }
+  .ghost-d { color: #d8e6f5; border-color: #244463; }
+  .ghost-d:hover { border-color: var(--ice); background: rgba(255,255,255,.04); }
+</style>
