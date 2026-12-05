@@ -1,6 +1,6 @@
 # Structural Invariance of Return Skewness in Football Betting Markets
 
-*Vitor Alves* — Cold Code Labs
+*Vitor Alves* — Skew Dynamics
 ORCID: [0009-0008-3522-1694](https://orcid.org/0009-0008-3522-1694)
 Correspondence: vitor@coldcodelabs.com
 

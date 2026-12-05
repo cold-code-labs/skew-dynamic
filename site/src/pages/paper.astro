@@ -1,7 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
-import Nav from '../components/Nav.astro';
-import Footer from '../components/Footer.astro';
+import Nav from '../components/NavFootball.astro';
+import Footer from '../components/FooterFootball.astro';
 import fs from 'node:fs';
 import path from 'node:path';
 import { marked } from 'marked';
@@ -22,10 +22,10 @@ try {
     <div class="container">
       <div class="paper-head">
         <div class="eyebrow">Working draft · RSOS target</div>
-        <p class="muted">Cold Code Labs · code <a href="https://github.com/cold-code-labs/skew-dynamic/blob/main/study/docs/paper/draft.md" target="_blank" rel="noopener">view source ↗</a> · paper licensed CC-BY-4.0 · archived <a href="https://doi.org/10.5281/zenodo.20822121" target="_blank" rel="noopener">doi:10.5281/zenodo.20822121</a></p>
+        <p class="muted">Skew Dynamics · exercise 01 · code <a href="https://github.com/cold-code-labs/skew-dynamic/blob/main/study/docs/paper/draft.md" target="_blank" rel="noopener">view source ↗</a> · paper licensed CC-BY-4.0 · archived <a href="https://doi.org/10.5281/zenodo.20822121" target="_blank" rel="noopener">doi:10.5281/zenodo.20822121</a></p>
         <div class="cite">
           <span class="cite-tag">Cite</span>
-          <code>Alves, V. (2026). <em>Structural Invariance of Return Skewness in Football Betting Markets</em> [data set &amp; code]. Cold Code Labs. <a href="https://doi.org/10.5281/zenodo.20822121" target="_blank" rel="noopener">https://doi.org/10.5281/zenodo.20822121</a></code>
+          <code>Alves, V. (2026). <em>Structural Invariance of Return Skewness in Football Betting Markets</em> [data set &amp; code]. Skew Dynamics. <a href="https://doi.org/10.5281/zenodo.20822121" target="_blank" rel="noopener">https://doi.org/10.5281/zenodo.20822121</a></code>
         </div>
       </div>
       <article class="paper-body" set:html={html}></article>

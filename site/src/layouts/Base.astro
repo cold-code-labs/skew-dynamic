@@ -1,8 +1,8 @@
 ---
 import '../styles/global.css';
 const {
-  title = 'skew-dynamic — Structural Invariance of Return Skewness in Football Betting Markets',
-  description = 'An open research study by Cold Code Labs: the skewness of football betting returns is a structural invariant inherited from the competitive structure of the sport, not produced by pricing.',
+  title = 'Skew Dynamics — studies in randomness, probability & luck',
+  description = 'Skew Dynamics is Vitor Alves’ open notebook on the mathematics of chance — taking real systems where luck is supposed to rule and asking what structure hides underneath. Two running exercises: football betting markets and the Bitcoin Puzzle #71.',
   path = '/',
 } = Astro.props;
 const url = new URL(path, Astro.site ?? 'https://skew-dynamic.coldcodelabs.com').href;
@@ -27,10 +27,11 @@ const url = new URL(path, Astro.site ?? 'https://skew-dynamic.coldcodelabs.com')
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <script type="application/ld+json" set:html={JSON.stringify({
-    "@context":"https://schema.org","@type":"ScholarlyArticle",
-    "headline":"Structural Invariance of Return Skewness in Football Betting Markets",
-    "author":{"@type":"Organization","name":"Cold Code Labs","url":"https://coldcodelabs.com"},
-    "datePublished":"2026-06-23","url":url,"keywords":"skewness, favourite-longshot bias, betting markets, market efficiency, competitive balance"
+    "@context":"https://schema.org","@type":"WebSite",
+    "name":"Skew Dynamics",
+    "description":"A personal research initiative on randomness, probability, statistics and luck.",
+    "author":{"@type":"Person","name":"Vitor Alves"},
+    "url":url,"keywords":"randomness, probability, statistics, luck, skewness, betting markets, bitcoin puzzle"
   })} />
 </head>
 <body>

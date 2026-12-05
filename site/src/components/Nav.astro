@@ -1,24 +1,17 @@
 ---
+// Umbrella navigation for the Skew Dynamics initiative.
 const links = [
-  ['Why', '/why'],
-  ['Finding', '#finding'],
-  ['Law', '#law'],
-  ['Invariance', '#invariance'],
-  ['Shape', '#shape'],
-  ['Pricing', '#pricing'],
-  ['Theory', '#theory'],
-  ['Timeline', '#timeline'],
-  ['Reproduce', '#reproduce'],
-  ['World Cup', '/worldcup'],
-  ['Goals', '/goals'],
-  ['Odds', '/odds'],
+  ['Thesis', '/#thesis'],
+  ['Exercises', '/#exercises'],
+  ['Football', '/football'],
+  ['Bitcoin', '/bitcoin'],
 ];
 ---
 <nav class="nav">
   <div class="container nav-inner">
-    <a class="brand" href="#top">
+    <a class="brand" href="/">
       <span class="brand-mark" aria-hidden="true"></span>
-      skew<span class="brand-dim">-dynamic</span>
+      skew<span class="brand-dim">&nbsp;dynamics</span>
     </a>
     <div class="nav-links">
       {links.map(([label, href]) => <a href={href}>{label}</a>)}
@@ -35,10 +28,10 @@ const links = [
   .brand-dim { color: var(--ink-faint); font-weight: 500; }
   .brand-mark { width: 16px; height: 16px; border-radius: 5px;
     background: linear-gradient(135deg, var(--accent), var(--navy)); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .nav-links { display: none; gap: 15px; margin-left: auto; flex-wrap: nowrap; }
-  .nav-links a { color: var(--ink-soft); font-size: .86rem; font-weight: 500; white-space: nowrap; }
+  .nav-links { display: none; gap: 20px; margin-left: auto; flex-wrap: nowrap; }
+  .nav-links a { color: var(--ink-soft); font-size: .9rem; font-weight: 500; white-space: nowrap; }
   .nav-links a:hover { color: var(--accent); text-decoration: none; }
   .nav-cta { padding: 7px 14px; font-size: .86rem; white-space: nowrap; flex: 0 0 auto; }
-  @media (min-width: 1024px) { .nav-links { display: flex; } .nav-cta { margin-left: 4px; } }
-  @media (max-width: 1023px) { .nav-cta { margin-left: auto; } }
+  @media (min-width: 860px) { .nav-links { display: flex; } .nav-cta { margin-left: 4px; } }
+  @media (max-width: 859px) { .nav-cta { margin-left: auto; } }
 </style>
