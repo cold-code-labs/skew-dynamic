@@ -33,6 +33,7 @@ const url = new URL(path, Astro.site ?? 'https://skew-dynamic.coldcodelabs.com')
     "author":{"@type":"Person","name":"Vitor Alves"},
     "url":url,"keywords":"randomness, probability, statistics, luck, skewness, betting markets, bitcoin puzzle"
   })} />
+  <slot name="head" />
 </head>
 <body>
   <slot />

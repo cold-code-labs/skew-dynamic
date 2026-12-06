@@ -1,0 +1,91 @@
+---
+// Trial 05 — You are n = 1. A receipt of everything this visit sampled.
+---
+<section class="trial signal you" id="you" data-trial="05" data-label="your sample">
+  <div class="wrap you-grid">
+    <header class="you-head">
+      <p class="t-kick">trial 05 — your sample</p>
+      <h2 class="you-n">n&nbsp;=&nbsp;1</h2>
+      <p class="you-line">This visit was one draw from the distribution of all visits. <em>Here is what it contained.</em></p>
+    </header>
+
+    <div class="receipt" id="receipt">
+      <div class="rc-top"><span>skew dynamics</span><span>receipt</span></div>
+      <p class="rc-uni">universe #<b id="rc-seed">—</b> · <span id="rc-col">—</span></p>
+      <dl class="rc-rows" id="rc-rows"></dl>
+      <p class="rc-verdict" id="rc-verdict">Still sampling…</p>
+      <div class="rc-actions">
+        <button class="btn-x" type="button" id="rc-reroll">draw another universe ↻</button>
+        <a class="btn-x" href="/bitcoin">watch the hunt →</a>
+      </div>
+      <p class="rc-fine">Nothing here leaves your browser. No cookies, no tracking: the only record of this sample is this receipt.</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  const SD = (window as any).SD;
+  const st = SD.stats;
+  const rows = document.getElementById('rc-rows')!, verdict = document.getElementById('rc-verdict')!;
+  document.getElementById('rc-seed')!.textContent = String(SD.seed);
+  document.getElementById('rc-col')!.textContent = SD.colour;
+  document.getElementById('rc-reroll')!.addEventListener('click', () => SD.reroll());
+
+  const fmt = (n: number) => Math.round(n || 0).toLocaleString('en');
+  const time = () => { const s = Math.floor((Date.now() - SD.born) / 1000); return `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`; };
+
+  function verdictText() {
+    const played = (st.trials || 0) + (st.keys || 0) + (st.people || 0) + (st.scratched || 0) + (st.oracle || 0) + (st.tail || 0);
+    if (!played) return 'You watched without touching anything. A perfectly valid sampling strategy: zero variance.';
+    if (st.keys > 25) return `${fmt(st.keys)} puzzle keys and no prize. That is exactly what the maths promised. Welcome to the club.`;
+    if (st.tail > 10) return 'You kept summoning tail events. The tails were happy to oblige — they always are, eventually.';
+    if (st.scratched >= 2) return 'Both tickets scratched. One bet paid in knowledge; the other is still being placed, a million times a second.';
+    return 'A small sample, honestly drawn. Every visit looks different, and the distribution of visits looks the same.';
+  }
+
+  function paint() {
+    const R: [string, string][] = [
+      ['time in this universe', time()],
+      ['samples drawn for you', fmt(st.samples)],
+      ['tail events summoned', fmt(st.tail)],
+      ['odds trials run', fmt(st.trials)],
+      ['tickets scratched', `${fmt(st.scratched)} / 2`],
+      ['#71 keys pulled', fmt(st.keys)],
+      ['strangers in the room', fmt(st.people)],
+      ['prophecies received', fmt(st.oracle)],
+    ];
+    rows.innerHTML = R.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
+    verdict.textContent = verdictText();
+  }
+  let on = false;
+  new IntersectionObserver(([e]) => { on = e.isIntersecting; if (on) paint(); }).observe(document.getElementById('you')!);
+  setInterval(() => { if (on) paint(); }, 500);
+  paint();
+</script>
+
+<style is:global>
+  .you { background: var(--signal); color: var(--ink); overflow: hidden; }
+  .you-grid { display: grid; gap: clamp(40px, 6vw, 90px); align-items: center; }
+  @media (min-width: 980px) { .you-grid { grid-template-columns: 1.15fr 1fr; } }
+  .you-n { font-family: var(--serif); font-style: italic; font-size: clamp(7rem, 22vw, 22rem); line-height: .78; letter-spacing: -.06em;
+    margin: 18px 0 22px !important; transform: skewY(var(--shear, 0deg)); transform-origin: 0 50%; white-space: nowrap; }
+  .you-line { font-family: var(--serif); font-size: clamp(1.6rem, 3vw, 2.5rem); line-height: 1.05; max-width: 22ch; }
+  .you-line em { font-style: italic; opacity: .6; }
+
+  .receipt { background: var(--bone); color: var(--ink); padding: 28px clamp(20px, 3vw, 34px) 26px; font-family: var(--mono2); font-size: .8rem;
+    rotate: 1.4deg; box-shadow: 0 40px 90px rgba(0,0,0,.28);
+    -webkit-mask: radial-gradient(circle at 8px 100%, transparent 7px, #000 7.5px) -8px 100% / 16px 100% repeat-x;
+            mask: radial-gradient(circle at 8px 100%, transparent 7px, #000 7.5px) -8px 100% / 16px 100% repeat-x; padding-bottom: 40px; }
+  .rc-top { display: flex; justify-content: space-between; text-transform: uppercase; letter-spacing: .2em; font-size: .66rem; padding-bottom: 12px; border-bottom: 2px solid var(--ink); }
+  .rc-uni { margin: 12px 0 8px !important; color: #6d675d; }
+  .rc-uni b { color: var(--ink); }
+  .rc-rows { margin: 0; border-top: 1px dashed rgba(11,11,12,.35); }
+  .rc-rows div { display: flex; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px dashed rgba(11,11,12,.35); }
+  .rc-rows dt { color: #4a463f; }
+  .rc-rows dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .rc-verdict { font-family: var(--serif); font-size: 1.45rem; line-height: 1.15; margin: 20px 0 18px !important; }
+  .rc-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+  .rc-actions .btn-x:hover { background: var(--ink); color: var(--bone); }
+  .rc-fine { margin-top: 16px !important; font-size: .66rem; color: #6d675d; line-height: 1.5; }
+  @media (prefers-reduced-motion: reduce) { .receipt { rotate: none; } .you-n { transform: none; } }
+</style>

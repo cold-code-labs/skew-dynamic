@@ -1,0 +1,320 @@
+---
+// Trial 04 — The machines. Five instruments that run on pure chance, all client-side.
+---
+<section class="trial paper machines" id="machines" data-trial="04" data-label="the machines">
+  <div class="wrap">
+    <header class="t-head">
+      <p class="t-kick">trial 04 — the machines</p>
+      <h2 class="t-title">Five machines that run on <em>nothing but chance.</em></h2>
+      <p class="t-sub">Nothing here is scripted. Every outcome is drawn fresh in your browser, and every machine obeys a law you can check by watching long enough.</p>
+    </header>
+
+    <div class="bento">
+      <!-- A · split-flap key board -->
+      <article class="m m-flap">
+        <div class="m-head"><span>machine a — the #71 key board</span><span id="flap-meta">0 keys pulled</span></div>
+        <div class="flaps" id="flaps" aria-live="polite"></div>
+        <div class="m-row">
+          <button class="pull" id="pull" type="button"><span>pull</span></button>
+          <p class="m-note">Every pull is one honest guess at the Bitcoin Puzzle #71 private key, drawn uniformly from
+            2⁷⁰ … 2⁷¹ − 1. Odds: about <b>1 in 1.18×10²¹</b>. The real hunter makes roughly 1.2 million of these a second;
+            this board makes one, slowly, so you can feel it.</p>
+        </div>
+      </article>
+
+      <!-- B · galton board -->
+      <article class="m m-galton">
+        <div class="m-head"><span>machine b — galton board</span><span id="g-meta">0 balls</span></div>
+        <canvas id="galton" class="m-canvas" height="520"></canvas>
+        <p class="m-note">Eleven coin flips per ball. The bell curve is not drawn — it is <em>grown</em>. Dashed: the binomial law.</p>
+        <div class="m-actions"><button class="btn-x" type="button" id="g-pour">pour 300</button><button class="btn-x" type="button" id="g-reset">empty</button></div>
+      </article>
+
+      <!-- C · birthday room -->
+      <article class="m m-birthday">
+        <div class="m-head"><span>machine c — the birthday room</span><span id="b-meta">0 people</span></div>
+        <div class="days" id="days" aria-hidden="true"></div>
+        <p class="m-big" id="b-read">An empty room. 365 days, nobody here yet.</p>
+        <div class="m-actions">
+          <button class="btn-x solid" type="button" id="b-one">+1 stranger</button>
+          <button class="btn-x" type="button" id="b-23">+23</button>
+          <button class="btn-x" type="button" id="b-reset">empty the room</button>
+        </div>
+      </article>
+
+      <!-- D · gamblers -->
+      <article class="m m-gamblers">
+        <div class="m-head"><span>machine d — three gamblers</span><span id="d-meta">0 rolls</span></div>
+        <canvas id="gamblers" class="m-canvas" height="250"></canvas>
+        <p class="m-note">Three people roll a fair die forever. Early on anyone can look lucky. Then the law of large numbers drags every average to 3.5.</p>
+        <div class="m-actions"><button class="btn-x" type="button" id="d-reset">new gamblers</button></div>
+      </article>
+
+      <!-- E · oracle -->
+      <article class="m m-oracle">
+        <div class="m-head"><span>machine e — the oracle</span><span id="o-meta">0 prophecies</span></div>
+        <blockquote class="oracle" id="oracle">Your future is uncertain, but its distribution is well defined.</blockquote>
+        <div class="m-actions"><button class="btn-x solid" type="button" id="o-ask">ask the oracle</button></div>
+      </article>
+    </div>
+  </div>
+</section>
+
+<script>
+  const SD = (window as any).SD;
+  Object.assign(SD.stats, { keys: 0, people: 0, oracle: 0 });
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const signal = getComputedStyle(document.documentElement).getPropertyValue('--signal').trim() || '#c6ff3d';
+  const fmt = (n: number) => n.toLocaleString('en');
+  const ri = (n: number) => Math.floor(Math.random() * n);
+
+  function fit(cv: HTMLCanvasElement) {
+    const dpr = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth, h = Number(cv.getAttribute('height'));
+    cv.width = w * dpr; cv.height = h * dpr; cv.style.height = h + 'px';
+    const ctx = cv.getContext('2d')!; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    return { ctx, w, h };
+  }
+  // run a loop only while its machine is on screen
+  function whenVisible(el: Element, fn: (now: number) => void) {
+    let on = false;
+    new IntersectionObserver(([e]) => { on = e.isIntersecting; }).observe(el);
+    const loop = (now: number) => { if (on) fn(now); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  // ================= A · SPLIT-FLAP KEY BOARD =================
+  {
+    const HEX = '0123456789abcdef';
+    const board = document.getElementById('flaps')!, meta = document.getElementById('flap-meta')!;
+    const cells: HTMLElement[] = [];
+    for (let i = 0; i < 20; i++) {
+      const c = document.createElement('span'); c.className = 'flap' + (i < 2 ? ' fixed' : '');
+      c.innerHTML = '<b></b>'; board.appendChild(c); cells.push(c);
+    }
+    const set = (i: number, ch: string) => {
+      const b = cells[i].firstChild as HTMLElement; if (b.textContent === ch) return;
+      b.textContent = ch; cells[i].classList.remove('f'); void cells[i].offsetWidth; cells[i].classList.add('f');
+    };
+    set(0, '0'); set(1, 'x'); for (let i = 2; i < 20; i++) set(i, '·');
+    const key71 = () => {
+      const b = crypto.getRandomValues(new Uint8Array(9)); let v = 0n;
+      for (const x of b) v = (v << 8n) | BigInt(x);
+      return ((1n << 70n) + (v & ((1n << 70n) - 1n))).toString(16).padStart(18, '0');
+    };
+    let busy = false;
+    const pull = () => {
+      if (busy) return; busy = true;
+      const hex = key71(); SD.stats.keys++;
+      const done = () => {
+        busy = false;
+        meta.textContent = `${fmt(SD.stats.keys)} key${SD.stats.keys === 1 ? '' : 's'} pulled · chance any won ≈ ${(SD.stats.keys / 1.1805916207174113e21).toExponential(1)}`;
+        board.classList.remove('landed'); void board.offsetWidth; board.classList.add('landed');
+      };
+      if (reduced) { for (let i = 0; i < 18; i++) set(i + 2, hex[i]); done(); return; }
+      const t0 = performance.now();
+      const timer = setInterval(() => {
+        const t = performance.now() - t0; let all = true;
+        for (let i = 2; i < 20; i++) {
+          if (t < 280 + (i - 2) * 80) { all = false; set(i, HEX[ri(16)]); } else set(i, hex[i - 2]);
+        }
+        if (all) { clearInterval(timer); done(); }
+      }, 55);
+    };
+    document.getElementById('pull')!.addEventListener('click', pull);
+  }
+
+  // ================= B · GALTON BOARD =================
+  {
+    const cv = document.getElementById('galton') as HTMLCanvasElement, meta = document.getElementById('g-meta')!;
+    const ROWS = 11, BINS = ROWS + 1;
+    let g = fit(cv), balls: { r: number; k: number; t: number; dir: number }[] = [], hist = new Array(BINS).fill(0), queue = 0, total = 0, last = 0, acc = 0;
+    const binom = (() => { const c = [1]; for (let k = 1; k <= ROWS; k++) c[k] = (c[k - 1] * (ROWS - k + 1)) / k; return c.map((v) => v / 2 ** ROWS); })();
+    const geom = () => { const top = 18, pegH = g.h * 0.52, dy = pegH / ROWS, dx = (g.w * 0.88) / BINS; return { top, dy, dx, cx: g.w / 2, binTop: top + pegH + 12, binH: g.h - (top + pegH + 12) - 8 }; };
+    const spawn = () => balls.push({ r: 0, k: 0, t: 0, dir: ri(2) });
+    function draw() {
+      const G = geom(), ctx = g.ctx; ctx.clearRect(0, 0, g.w, g.h);
+      ctx.fillStyle = 'rgba(239,233,221,.32)';
+      for (let r = 0; r < ROWS; r++) for (let k = 0; k <= r; k++) { ctx.beginPath(); ctx.arc(G.cx + (k - r / 2) * G.dx, G.top + r * G.dy + G.dy / 2, 1.8, 0, Math.PI * 2); ctx.fill(); }
+      const scale = G.binH / Math.max(1, ...hist, Math.max(...binom) * Math.max(total, 1));
+      ctx.fillStyle = signal;
+      for (let b = 0; b < BINS; b++) { const x = G.cx + (b - ROWS / 2) * G.dx, h = hist[b] * scale; ctx.fillRect(x - G.dx * 0.4, G.binTop + G.binH - h, G.dx * 0.8, h); }
+      if (total) {
+        ctx.setLineDash([4, 4]); ctx.strokeStyle = 'rgba(239,233,221,.85)'; ctx.lineWidth = 1.4; ctx.beginPath();
+        for (let b = 0; b < BINS; b++) { const x = G.cx + (b - ROWS / 2) * G.dx, y = G.binTop + G.binH - binom[b] * total * scale; b ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.fillStyle = '#efe9dd';
+      for (const ball of balls) {
+        const x0 = G.cx + (ball.k - ball.r / 2) * G.dx, x1 = G.cx + (ball.k + ball.dir - (ball.r + 1) / 2) * G.dx;
+        ctx.beginPath(); ctx.arc(x0 + (x1 - x0) * ball.t, G.top + (ball.r + ball.t) * G.dy, 3, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    // time-based so it runs the same on slow and fast screens
+    function step(dt: number) {
+      acc += dt;
+      while (acc > 16) {
+        acc -= 16;
+        if (queue > 0) { spawn(); spawn(); queue -= 2; } else if (Math.random() < 0.16 && balls.length < 50) spawn();
+        for (const b of balls) { b.t += 0.2; if (b.t >= 1) { b.r++; b.k += b.dir; b.t = 0; b.dir = ri(2); } }
+        balls = balls.filter((b) => { if (b.r >= ROWS) { hist[b.k]++; total++; return false; } return true; });
+      }
+      meta.textContent = `${fmt(total)} balls`;
+    }
+    document.getElementById('g-pour')!.addEventListener('click', () => { queue += 300; });
+    document.getElementById('g-reset')!.addEventListener('click', () => { balls = []; hist.fill(0); total = 0; queue = 0; if (reduced) draw(); });
+    addEventListener('resize', () => { g = fit(cv); if (reduced) draw(); });
+    if (reduced) {
+      for (let i = 0; i < 3000; i++) { let k = 0; for (let r = 0; r < ROWS; r++) k += ri(2); hist[k]++; }
+      total = 3000; meta.textContent = `${fmt(total)} balls`; draw();
+      document.getElementById('g-pour')!.addEventListener('click', () => { for (let i = 0; i < 300; i++) { let k = 0; for (let r = 0; r < ROWS; r++) k += ri(2); hist[k]++; } total += 300; meta.textContent = `${fmt(total)} balls`; draw(); });
+    } else {
+      whenVisible(cv, (now) => { const dt = last ? Math.min(100, now - last) : 16; last = now; step(dt); draw(); });
+    }
+  }
+
+  // ================= C · BIRTHDAY ROOM =================
+  {
+    const days = document.getElementById('days')!, read = document.getElementById('b-read')!, meta = document.getElementById('b-meta')!;
+    for (let d = 0; d < 365; d++) { const s = document.createElement('i'); s.className = 'day'; days.appendChild(s); }
+    const occ = new Uint16Array(365); let people = 0, clashAt = 0;
+    const pShared = (n: number) => { if (n > 365) return 1; let p = 1; for (let i = 0; i < n; i++) p *= (365 - i) / 365; return 1 - p; };
+    function add(n: number) {
+      for (let k = 0; k < n; k++) {
+        people++; const d = ri(365); occ[d]++;
+        const el = days.children[d] as HTMLElement;
+        el.className = 'day ' + (occ[d] > 1 ? 'clash' : 'taken');
+        if (occ[d] > 1 && !clashAt) clashAt = people;
+      }
+      SD.stats.people += n;
+      meta.textContent = `${fmt(people)} ${people === 1 ? 'person' : 'people'}`;
+      read.innerHTML = `${people} ${people === 1 ? 'stranger' : 'strangers'} · theory says a shared birthday is <b>${(pShared(people) * 100).toFixed(1)}%</b> likely · ` +
+        (clashAt ? `<span class="sig">it happened at stranger ${clashAt}.</span>` : 'no shared birthday yet.');
+    }
+    document.getElementById('b-one')!.addEventListener('click', () => add(1));
+    document.getElementById('b-23')!.addEventListener('click', () => add(23));
+    document.getElementById('b-reset')!.addEventListener('click', () => {
+      occ.fill(0); people = 0; clashAt = 0;
+      for (const el of days.children) (el as HTMLElement).className = 'day';
+      meta.textContent = '0 people'; read.textContent = 'An empty room. 365 days, nobody here yet.';
+    });
+  }
+
+  // ================= D · THREE GAMBLERS =================
+  {
+    const cv = document.getElementById('gamblers') as HTMLCanvasElement, meta = document.getElementById('d-meta')!;
+    const MAX = 6000; let d = fit(cv), runs: { sum: number; pts: number[] }[] = [], n = 0, pause = 0;
+    const reset = () => { runs = [0, 1, 2].map(() => ({ sum: 0, pts: [] })); n = 0; pause = 0; };
+    const roll = (k: number) => { for (let i = 0; i < k && n < MAX; i++) { n++; for (const r of runs) { r.sum += 1 + ri(6); r.pts.push(r.sum / n); } } };
+    const COLS = [signal, '#efe9dd', '#8a857c'];
+    function draw() {
+      const ctx = d.ctx, P = { l: 30, r: 12, t: 14, b: 20 }, w = d.w - P.l - P.r, h = d.h - P.t - P.b;
+      ctx.clearRect(0, 0, d.w, d.h);
+      const X = (i: number) => P.l + (Math.log10(i + 1) / Math.log10(MAX)) * w, Y = (v: number) => P.t + (1 - (v - 1) / 5) * h;
+      ctx.font = '10px "JetBrains Mono", monospace'; ctx.fillStyle = 'rgba(239,233,221,.4)'; ctx.strokeStyle = 'rgba(239,233,221,.08)';
+      for (let v = 1; v <= 6; v++) { ctx.beginPath(); ctx.moveTo(P.l, Y(v)); ctx.lineTo(d.w - P.r, Y(v)); ctx.stroke(); ctx.fillText(String(v), 8, Y(v) + 3); }
+      ctx.setLineDash([5, 4]); ctx.strokeStyle = 'rgba(239,233,221,.7)'; ctx.beginPath(); ctx.moveTo(P.l, Y(3.5)); ctx.lineTo(d.w - P.r, Y(3.5)); ctx.stroke(); ctx.setLineDash([]);
+      runs.forEach((r, j) => { ctx.strokeStyle = COLS[j]; ctx.lineWidth = 1.7; ctx.beginPath(); r.pts.forEach((v, i) => (i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(i), Y(v)))); ctx.stroke(); });
+      meta.textContent = `${fmt(n)} rolls · ${runs.map((r) => (r.pts.at(-1) ?? 0).toFixed(3)).join(' · ')}`;
+    }
+    document.getElementById('d-reset')!.addEventListener('click', () => { reset(); if (reduced) { roll(MAX); draw(); } });
+    addEventListener('resize', () => { d = fit(cv); draw(); });
+    reset();
+    if (reduced) { roll(MAX); draw(); }
+    else whenVisible(cv, () => {
+      if (n >= MAX) { if (++pause > 150) reset(); }
+      else roll(n < 60 ? 1 : n < 600 ? 4 : 30);
+      draw();
+    });
+  }
+
+  // ================= E · ORACLE =================
+  {
+    const F = [
+      'Your expected value today is negative, but your variance is magnificent.',
+      'A long streak is coming. It means nothing.',
+      'The odds are against you. The odds do not know your name.',
+      'You will regress to the mean. Gracefully, we hope.',
+      'Luck is a sampling mode, not a personality trait.',
+      'Something improbable will happen to you today. Something improbable happens to everyone, every day.',
+      'Your confidence interval is wider than you think.',
+      'Fortune favours the bold, and the large sample.',
+      'You are one in 1.18×10²¹. Statistically, so is every key.',
+      'Do not trust a p-value that flatters you.',
+      'The coin has no memory. Be like the coin.',
+      'Today the tails are fat. Dress accordingly.',
+      'The house edge is a moment, not a mood.',
+      'You were never due. Nothing is ever due.',
+      'Somewhere, a Galton board is growing a bell curve just for you.',
+      'Bet small, sample large, sleep well.',
+    ];
+    const el = document.getElementById('oracle')!, meta = document.getElementById('o-meta')!;
+    let typing = 0;
+    el.textContent = F[Math.floor(SD.rng() * F.length)];
+    document.getElementById('o-ask')!.addEventListener('click', () => {
+      let next: string; do { next = F[ri(F.length)]; } while (next === el.textContent);
+      SD.stats.oracle++; meta.textContent = `${SD.stats.oracle} ${SD.stats.oracle === 1 ? 'prophecy' : 'prophecies'}`;
+      clearInterval(typing);
+      if (reduced) { el.textContent = next; return; }
+      let i = 0; el.textContent = '';
+      typing = window.setInterval(() => { el.textContent = next.slice(0, ++i); if (i >= next.length) clearInterval(typing); }, 24);
+    });
+  }
+</script>
+
+<style is:global>
+  .machines { background: var(--paper); }
+  .bento { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 1000px) {
+    .bento { grid-template-columns: repeat(12, 1fr); }
+    .m-flap { grid-column: span 8; }
+    .m-galton { grid-column: span 4; grid-row: span 2; }
+    .m-birthday { grid-column: span 8; }
+    .m-gamblers { grid-column: span 7; }
+    .m-oracle { grid-column: span 5; }
+  }
+  .m { background: var(--ink); color: var(--paper); border-radius: 18px; padding: 22px clamp(18px, 2.4vw, 28px) 24px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  .m-head { display: flex; justify-content: space-between; gap: 12px; font-family: var(--mono2); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: rgba(239,233,221,.55); }
+  .m-head span:last-child { text-align: right; text-transform: none; letter-spacing: .02em; }
+  .m-note { font-size: .9rem; line-height: 1.5; color: rgba(239,233,221,.7); }
+  .m-note b { color: var(--paper); }
+  .m-note em { color: var(--signal); font-style: normal; }
+  .m-canvas { width: 100%; display: block; }
+  .m-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: auto; }
+  .m .btn-x { color: var(--paper); }
+  .m .btn-x:hover { background: var(--paper); color: var(--ink); }
+  .m .btn-x.solid { color: var(--ink); }
+
+  /* split flap */
+  .flaps { display: grid; grid-template-columns: repeat(20, 1fr); gap: 4px; margin: 10px 0 4px; }
+  .flap { position: relative; aspect-ratio: 3 / 4.4; background: linear-gradient(#1d1d20 0 49.5%, #141416 50.5% 100%); border-radius: 4px;
+    display: grid; place-items: center; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); }
+  .flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgba(0,0,0,.7); }
+  .flap b { font-family: var(--mono2); font-weight: 700; font-size: clamp(.9rem, 2.4vw, 2rem); color: var(--paper); }
+  .flap.fixed b { color: rgba(239,233,221,.45); }
+  .flap.f b { animation: flip .11s ease-out; }
+  @keyframes flip { 0% { transform: scaleY(.1); opacity: .4; } 100% { transform: none; opacity: 1; } }
+  .flaps.landed .flap:not(.fixed) b { animation: land .7s ease; }
+  @keyframes land { 0% { color: var(--signal); } 100% { color: var(--paper); } }
+  .m-row { display: grid; gap: 18px; align-items: center; }
+  @media (min-width: 640px) { .m-row { grid-template-columns: auto 1fr; } }
+  .pull { width: 112px; height: 112px; border-radius: 50%; border: 0; background: var(--signal); color: var(--ink); cursor: pointer;
+    font-family: var(--serif) !important; font-size: 2rem; font-style: italic; box-shadow: 0 0 0 6px rgba(239,233,221,.08), 0 14px 40px rgba(0,0,0,.4); transition: transform .12s; }
+  .pull:hover { transform: rotate(-8deg) scale(1.04); }
+  .pull:active { transform: scale(.94); }
+
+  /* birthday */
+  .days { display: grid; grid-template-columns: repeat(25, 1fr); gap: 3px; }
+  @media (min-width: 640px) { .days { grid-template-columns: repeat(37, 1fr); } }
+  .day { display: block; aspect-ratio: 1; border-radius: 2px; background: rgba(239,233,221,.08); transition: background .3s, transform .3s; }
+  .day.taken { background: var(--paper); }
+  .day.clash { background: var(--signal); transform: scale(1.35); box-shadow: 0 0 12px var(--signal); }
+  .m-big { font-family: var(--serif); font-size: clamp(1.3rem, 2.4vw, 1.9rem); line-height: 1.15; }
+  .m-big b { font-family: var(--mono2); font-weight: 500; font-size: .8em; }
+  .m-big .sig { color: var(--signal); font-style: italic; }
+
+  /* oracle */
+  .m-oracle { background: var(--signal); color: var(--ink); }
+  .m-oracle .m-head { color: rgba(11,11,12,.6); }
+  .oracle { margin: 6px 0 10px; font-family: var(--serif); font-size: clamp(1.8rem, 3.2vw, 2.7rem); line-height: 1.05; letter-spacing: -.015em; min-height: 4.4em; font-style: italic; }
+  .m-oracle .btn-x.solid { background: var(--ink); color: var(--signal); border-color: var(--ink); }
+</style>

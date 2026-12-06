@@ -1,0 +1,170 @@
+---
+// Trial 02 — The odds. Nine events on one logarithmic ruler, from "certain" to 1 in 10^21.
+// Every row is a runnable trial: theory on the right, your empirical frequency underneath.
+const L = Math.log10;
+const rows = [
+  { id: 'improbable', claim: 'Something improbable happens to you today.', odds: '≈ 1', lp: 0,
+    note: 'Littlewood’s law: at one event a second, a one-in-a-million moment comes round about once a month.' },
+  { id: 'run', claim: 'Ten identical flips in a row, somewhere in 1,000.', odds: '≈ 62%', lp: -L(0.624) },
+  { id: 'birthday', claim: 'Two of 23 strangers share a birthday.', odds: '≈ 50.7%', lp: -L(0.507) },
+  { id: 'coin', claim: 'A fair coin lands heads.', odds: '1 : 2', lp: L(2) },
+  { id: 'six', claim: 'You roll a six.', odds: '1 : 6', lp: L(6) },
+  { id: 'flush', claim: 'A royal flush in five cards.', odds: '1 : 649,740', lp: L(649740) },
+  { id: 'euro', claim: 'The EuroMillions jackpot.', odds: '1 : 139,838,160', lp: L(139838160) },
+  { id: 'euro2', claim: 'The EuroMillions jackpot, twice in a row.', odds: '1 : 1.96×10¹⁶', lp: 2 * L(139838160) },
+  { id: 'k71', claim: 'The Bitcoin Puzzle #71 key, first guess.', odds: '1 : 1.18×10²¹', lp: 70 * L(2) },
+];
+const MAX = 21.2;
+const ticks = [0, 3, 6, 9, 12, 15, 18, 21];
+---
+<section class="trial paper odds" id="odds" data-trial="02" data-label="the odds">
+  <div class="wrap">
+    <header class="t-head">
+      <p class="t-kick">trial 02 — the odds</p>
+      <h2 class="t-title">Improbable is everywhere. <em>Impossible is a number.</em></h2>
+      <div class="odds-intro">
+        <p class="t-sub">Nine events on one ruler. Each tick is ten times less likely than the one before it. Press
+          <b>run</b> on any row and the trial really happens, here, now — your hits pile up against the theory.</p>
+        <button class="btn-x" type="button" id="run-all">run every trial 1,000× ↻</button>
+      </div>
+    </header>
+
+    <div class="ruler-axis" aria-hidden="true">
+      {ticks.map((t) => (
+        <span style={`left:${(t / MAX) * 100}%`}>{t === 0 ? 'certain' : `10⁻${String(t).split('').map((d) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[+d]).join('')}`}</span>
+      ))}
+    </div>
+
+    <ol class="odds-list">
+      {rows.map((r, i) => (
+        <li class="odd reveal" data-id={r.id} style={`--x:${(r.lp / MAX).toFixed(4)}`}>
+          <div class="odd-main">
+            <span class="odd-ix">{String(i + 1).padStart(2, '0')}</span>
+            <p class="odd-claim">{r.claim}</p>
+            <span class="odd-odds">{r.odds}</span>
+          </div>
+          <div class="odd-ruler"><span class="fill"></span><span class="pin"></span></div>
+          <div class="odd-foot">
+            <button class="odd-try" type="button">run ↻</button>
+            <span class="odd-out" aria-live="polite">{r.note ?? 'not run yet.'}</span>
+            <span class="odd-freq">0 runs</span>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+</section>
+
+<script>
+  const SD = (window as any).SD;
+  SD.stats.trials = 0; SD.stats.hits = 0;
+  const R = Math.random, ri = (n: number) => Math.floor(R() * n);
+  const pick = (n: number, k: number) => { const s = new Set<number>(); while (s.size < k) s.add(1 + ri(n)); return [...s]; };
+  const euroOnce = () => {
+    const t5 = pick(50, 5), t2 = pick(12, 2), d5 = pick(50, 5), d2 = pick(12, 2);
+    return { m5: t5.filter((x) => d5.includes(x)).length, m2: t2.filter((x) => d2.includes(x)).length };
+  };
+  const key71 = () => {
+    const b = crypto.getRandomValues(new Uint8Array(9)); let v = 0n;
+    for (const x of b) v = (v << 8n) | BigInt(x);
+    return ((1n << 70n) + (v & ((1n << 70n) - 1n))).toString(16).padStart(18, '0');
+  };
+  const SUITS = ['♠', '♥', '♦', '♣'], RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+  type Out = { hit: boolean; text: string };
+  const trials: Record<string, () => Out> = {
+    improbable: () => ({ hit: true, text: 'hit. the exact arrangement of everything around you, right now, was wildly improbable a second ago.' }),
+    run: () => {
+      let last = -1, run = 0, best = 0;
+      for (let i = 0; i < 1000; i++) { const f = ri(2); run = f === last ? run + 1 : 1; last = f; if (run > best) best = run; }
+      return { hit: best >= 10, text: `longest run in 1,000 flips: ${best}` };
+    },
+    birthday: () => {
+      const seen = new Map<number, number>();
+      for (let p = 1; p <= 23; p++) { const d = ri(365); if (seen.has(d)) return { hit: true, text: `person ${seen.get(d)} and person ${p} share day ${d + 1}` }; seen.set(d, p); }
+      return { hit: false, text: '23 people, 23 different birthdays' };
+    },
+    coin: () => { const h = R() < 0.5; return { hit: h, text: h ? 'heads' : 'tails' }; },
+    six: () => { const d = 1 + ri(6); return { hit: d === 6, text: `rolled ${'⚀⚁⚂⚃⚄⚅'[d - 1]}  ${d}` }; },
+    flush: () => {
+      const deck = Array.from({ length: 52 }, (_, i) => i);
+      for (let i = 0; i < 5; i++) { const j = i + ri(52 - i); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+      const hand = deck.slice(0, 5), suit = Math.floor(hand[0] / 13);
+      const ranks = new Set(hand.map((c) => c % 13));
+      const royal = hand.every((c) => Math.floor(c / 13) === suit) && [0, 9, 10, 11, 12].every((r) => ranks.has(r));
+      return { hit: royal, text: hand.map((c) => RANKS[c % 13] + SUITS[Math.floor(c / 13)]).join(' ') + (royal ? '  — royal flush!' : '  — no royal flush') };
+    },
+    euro: () => { const { m5, m2 } = euroOnce(); return { hit: m5 === 5 && m2 === 2, text: `your ticket matched ${m5} + ${m2} of 5 + 2` }; },
+    euro2: () => {
+      const a = euroOnce();
+      if (!(a.m5 === 5 && a.m2 === 2)) return { hit: false, text: `first draw matched ${a.m5} + ${a.m2} — no second draw needed` };
+      const b = euroOnce(); return { hit: b.m5 === 5 && b.m2 === 2, text: `jackpot once! second draw matched ${b.m5} + ${b.m2}` };
+    },
+    k71: () => ({ hit: false, text: `drew 0x${key71()} — unchecked here; it isn’t the one with probability 1 − 8.5×10⁻²²` }),
+  };
+
+  const state: Record<string, { n: number; h: number }> = {};
+  function record(li: HTMLElement, out: Out, times = 1, hits = out.hit ? 1 : 0) {
+    const id = li.dataset.id!;
+    const st = (state[id] ||= { n: 0, h: 0 });
+    st.n += times; st.h += hits;
+    SD.stats.trials += times; SD.stats.hits += hits;
+    li.querySelector('.odd-out')!.textContent = out.text;
+    li.querySelector('.odd-freq')!.textContent = `${st.n.toLocaleString('en')} run${st.n === 1 ? '' : 's'} · ${st.h.toLocaleString('en')} hit · ${((st.h / st.n) * 100).toFixed(st.n >= 100 ? 1 : 0)}%`;
+    li.classList.remove('flash-hit', 'flash-miss'); void li.offsetWidth;
+    li.classList.add(out.hit ? 'flash-hit' : 'flash-miss');
+  }
+  document.querySelectorAll<HTMLElement>('.odd').forEach((li) => {
+    li.querySelector('.odd-try')!.addEventListener('click', () => record(li, trials[li.dataset.id!]()));
+  });
+  document.getElementById('run-all')!.addEventListener('click', () => {
+    document.querySelectorAll<HTMLElement>('.odd').forEach((li) => {
+      const f = trials[li.dataset.id!]; let hits = 0, last: Out = { hit: false, text: '' };
+      for (let i = 0; i < 1000; i++) { last = f(); if (last.hit) hits++; }
+      record(li, { hit: hits > 0, text: `1,000 runs → ${hits.toLocaleString('en')} hit${hits === 1 ? '' : 's'} · last: ${last.text}` }, 1000, hits);
+    });
+  });
+</script>
+
+<style is:global>
+  .odds { background: var(--paper); }
+  .odds-intro { display: grid; gap: 22px; align-items: end; }
+  @media (min-width: 900px) { .odds-intro { grid-template-columns: 1fr auto; } }
+  .odds .btn-x { color: var(--ink); }
+  .odds .btn-x:hover { background: var(--ink); color: var(--paper); }
+
+  .ruler-axis { position: relative; height: 26px; margin: 0 0 4px; border-bottom: 1px solid var(--ink); font-family: var(--mono2);
+    font-size: .66rem; letter-spacing: .06em; color: var(--dim); }
+  .ruler-axis span { position: absolute; bottom: 6px; transform: translateX(-50%); white-space: nowrap; }
+  .ruler-axis span:first-child { transform: none; }
+  .ruler-axis span:last-child { transform: translateX(-100%); }
+
+  .odds-list { list-style: none; margin: 0; padding: 0; }
+  .odd { border-bottom: 1px solid rgba(11,11,12,.16); padding: 22px 0 18px; transition: background .25s, color .25s, padding .25s; }
+  .odd:hover { background: var(--ink); color: var(--paper); padding-left: 18px; padding-right: 18px; }
+  .odd-main { display: grid; grid-template-columns: 34px 1fr; gap: 6px 14px; align-items: baseline; }
+  @media (min-width: 760px) { .odd-main { grid-template-columns: 44px 1fr auto; } }
+  .odd-ix { font-family: var(--mono2); font-size: .7rem; color: var(--dim); }
+  .odd-claim { font-family: var(--serif); font-size: clamp(1.45rem, 2.9vw, 2.5rem); line-height: 1.05; letter-spacing: -.015em; }
+  .odd-odds { font-family: var(--mono2); font-size: clamp(.9rem, 1.4vw, 1.1rem); font-weight: 500; grid-column: 2; }
+  @media (min-width: 760px) { .odd-odds { grid-column: auto; text-align: right; } }
+  .odd-ruler { position: relative; height: 10px; margin: 16px 0 12px; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 21.2 - 1px), rgba(11,11,12,.18) calc(100% / 21.2 - 1px) calc(100% / 21.2)); }
+  .odd:hover .odd-ruler { background: repeating-linear-gradient(90deg, transparent 0 calc(100% / 21.2 - 1px), rgba(239,233,221,.2) calc(100% / 21.2 - 1px) calc(100% / 21.2)); }
+  .odd-ruler .fill { position: absolute; left: 0; top: 3px; height: 4px; width: 0; background: var(--ink); transition: width 1.6s cubic-bezier(.2,.7,.2,1); }
+  .odd:hover .odd-ruler .fill { background: var(--signal); }
+  .odd-ruler .pin { position: absolute; top: -3px; width: 2px; height: 16px; background: var(--ink); left: 0; transition: left 1.6s cubic-bezier(.2,.7,.2,1); }
+  .odd:hover .odd-ruler .pin { background: var(--signal); }
+  .odd.in .odd-ruler .fill { width: calc(var(--x) * 100%); }
+  .odd.in .odd-ruler .pin { left: calc(var(--x) * 100%); }
+  .odd[data-id="k71"] .odd-ruler .fill { background: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .odd-foot { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; font-family: var(--mono2); font-size: .74rem; padding-left: 0; }
+  @media (min-width: 760px) { .odd-foot { padding-left: 58px; } }
+  .odd-try { border: 1px solid currentColor; background: none; color: inherit; border-radius: 999px; padding: 4px 11px; font-size: .7rem; cursor: pointer; }
+  .odd-try:hover { background: var(--signal); color: var(--ink); border-color: var(--signal); }
+  .odd-out { flex: 1 1 260px; opacity: .78; }
+  .odd-freq { opacity: .6; white-space: nowrap; }
+  .odd.flash-hit .odd-out { color: inherit; animation: hitflash .9s ease; }
+  @keyframes hitflash { 0% { background: var(--signal); color: var(--ink); } 100% { background: transparent; } }
+  .odd.flash-miss .odd-out { animation: missflash .5s ease; }
+  @keyframes missflash { 0% { opacity: .2; } 100% { opacity: .78; } }
+</style>
