@@ -1,72 +1,240 @@
 ---
-// Umbrella hero for the Skew Dynamics initiative.
-// Backdrop: a scatter of pseudo-random points settling onto a smooth curve —
-// "noise with a hidden shape", the thesis of the whole project.
-const W = 820, H = 440;
-let seed = 71;
-const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-const dots = [];
-for (let i = 0; i < 90; i++) {
-  const x = rnd() * W;
-  const base = H / 2 - Math.sin((x / W) * Math.PI * 1.1) * (H * 0.28);
-  const y = base + (rnd() - 0.5) * H * 0.42;
-  dots.push({ x: x.toFixed(1), y: y.toFixed(1), r: (0.8 + rnd() * 1.8).toFixed(1) });
-}
-const curve = [];
-for (let i = 0; i <= 120; i++) {
-  const x = (i / 120) * W;
-  const y = H / 2 - Math.sin((x / W) * Math.PI * 1.1) * (H * 0.28);
-  curve.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-}
+// Umbrella hero for Skew Dynamics — every visit is a different random page.
+// A seeded RNG drives the palette, the headline word, card tilts and section order.
+// The seed lives in the URL (#seed=N), so any "lucky page" is reproducible and shareable.
 ---
 <header class="hero dark" id="top">
-  <svg class="hero-bg" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <defs>
-      <linearGradient id="cv" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0" stop-color="#2f7fc7" stop-opacity="0"/>
-        <stop offset=".5" stop-color="#4a97d4" stop-opacity=".9"/>
-        <stop offset="1" stop-color="#9ec7e8" stop-opacity=".15"/>
-      </linearGradient>
-    </defs>
-    {dots.map(d => <circle cx={d.x} cy={d.y} r={d.r} fill="#4a97d4" opacity="0.35"/>)}
-    <polyline points={curve.join(' ')} fill="none" stroke="url(#cv)" stroke-width="2.5"/>
-  </svg>
+  <canvas id="chaos" class="hero-bg" aria-hidden="true"></canvas>
 
   <div class="container hero-inner">
-    <div class="eyebrow">Vitor Alves · personal research</div>
-    <h1>I study where <span class="hl">randomness, probability and luck</span> actually live.</h1>
+    <div class="eyebrow">
+      Vitor Alves · personal research ·
+      <a id="seed-label" class="seed mono" href="#" title="This exact random page is reproducible — share the link">seed —</a>
+    </div>
+    <h1>I study where <span class="hl" id="luck-word">randomness</span> actually lives.</h1>
     <p class="lede">
       Skew Dynamics is my open notebook on the mathematics of chance. Each
       <strong>exercise</strong> takes a real system where luck is supposed to rule — and
       asks what structure is hiding underneath, or whether the odds really are as hopeless
-      as they look.
+      as they look. <span class="muted">This page is random too: colours, order and tilt come
+      from a seed. Click anywhere up here to throw more noise.</span>
     </p>
     <div class="hero-cta">
       <a class="btn btn-primary" href="#exercises">See the exercises ↓</a>
-      <a class="btn btn-ghost ghost-d" href="/football">Football exercise</a>
-      <a class="btn btn-ghost ghost-d" href="/bitcoin">Bitcoin exercise</a>
+      <button class="btn btn-ghost ghost-d" id="reroll" type="button" title="Shortcut: R">🎲 Reroll this page</button>
+      <a class="btn btn-ghost ghost-d" href="/football">Football</a>
+      <a class="btn btn-ghost ghost-d" href="/bitcoin">Bitcoin #71</a>
     </div>
 
     <div class="hero-stats">
-      <div><span class="stat-num">02</span><label>live exercises — football & bitcoin</label></div>
-      <div><span class="stat-num">4</span><label>lenses — randomness, probability, statistics, luck</label></div>
-      <div><span class="stat-num">open</span><label>code, data and odds, all re-runnable</label></div>
-      <div><span class="stat-num">honest</span><label>about what luck can and can't do</label></div>
+      <div><span class="stat-num" id="hs-flips">0</span><label>coin flips since you arrived</label></div>
+      <div><span class="stat-num" id="hs-streak">0</span><label>longest run of identical flips</label></div>
+      <div><span class="stat-num" id="hs-pi">3.?</span><label>π, estimated by throwing random darts</label></div>
+      <div><span class="stat-num">1 : 1.18×10²¹</span><label>your odds on Bitcoin Puzzle #71, per guess</label></div>
     </div>
   </div>
 </header>
+
+<script>
+  // ---------- seeded RNG (mulberry32) ----------
+  const mulberry32 = (a) => () => {
+    a |= 0; a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const freshSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
+  const fromHash = () => {
+    const m = location.hash.match(/seed=(\d+)/);
+    return m ? Number(m[1]) >>> 0 : null;
+  };
+
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const root = document.documentElement;
+  const seedLabel = document.getElementById('seed-label');
+  const wordEl = document.getElementById('luck-word');
+  const WORDS = ['randomness', 'probability', 'luck', 'chance', 'noise', 'skew', 'entropy', 'fortune', 'variance'];
+  const GLYPHS = '01#%&?∑∫πσμ∞≈±§¿';
+
+  let rng = Math.random;
+  let hue = 210;
+
+  // ---------- apply a seed: palette, tilts, order ----------
+  function apply(seed) {
+    rng = mulberry32(seed);
+    hue = Math.floor(rng() * 360);
+    root.style.setProperty('--accent', `hsl(${hue} 66% 42%)`);
+    root.style.setProperty('--accent-2', `hsl(${hue} 62% 56%)`);
+    root.style.setProperty('--accent-soft', `hsl(${hue} 72% 92%)`);
+    root.style.setProperty('--ice', `hsl(${(hue + 18) % 360} 70% 80%)`);
+    document.querySelectorAll('.tilt').forEach((el) => {
+      el.style.setProperty('--tilt', ((rng() - 0.5) * 4).toFixed(2) + 'deg');
+    });
+    document.querySelectorAll('[data-shuffle]').forEach((grid) => {
+      const kids = [...grid.children];
+      for (let i = kids.length - 1; i > 0; i--) {
+        const j = Math.floor(rng() * (i + 1));
+        [kids[i], kids[j]] = [kids[j], kids[i]];
+      }
+      kids.forEach((k) => grid.appendChild(k));
+    });
+    seedLabel.textContent = `seed ${seed}`;
+    seedLabel.href = `#seed=${seed}`;
+    scramble(WORDS[Math.floor(rng() * WORDS.length)]);
+    recolour();
+  }
+
+  function reroll() {
+    const s = freshSeed();
+    history.replaceState(null, '', `#seed=${s}`);
+    apply(s);
+    burst(innerWidth * (0.2 + Math.random() * 0.6), 160 + Math.random() * 200, 60);
+  }
+
+  // ---------- headline word scramble ----------
+  let scrambleTimer = 0;
+  function scramble(target) {
+    if (reduced) { wordEl.textContent = target; return; }
+    clearInterval(scrambleTimer);
+    let frame = 0;
+    const total = 16;
+    scrambleTimer = setInterval(() => {
+      frame++;
+      const settled = Math.floor((frame / total) * target.length);
+      let out = '';
+      for (let i = 0; i < target.length; i++) {
+        out += i < settled ? target[i] : GLYPHS[Math.floor(Math.random() * GLYPHS.length)];
+      }
+      wordEl.textContent = out;
+      if (frame >= total) { clearInterval(scrambleTimer); wordEl.textContent = target; }
+    }, 40);
+  }
+  if (!reduced) {
+    setInterval(() => {
+      let w;
+      do { w = WORDS[Math.floor(Math.random() * WORDS.length)]; } while (w === wordEl.textContent);
+      scramble(w);
+    }, 3200);
+  }
+
+  // ---------- canvas: brownian particles with lucky flashes ----------
+  const header = document.getElementById('top');
+  const canvas = document.getElementById('chaos');
+  const ctx = canvas.getContext('2d');
+  let W = 0, H = 0, dpr = 1;
+  let parts = [];
+  const mouse = { x: -9999, y: -9999 };
+
+  function size() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = header.clientWidth; H = header.clientHeight;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function mk(x, y, vx = 0, vy = 0) {
+    return { x, y, vx, vy, h: hue + (Math.random() - 0.5) * 70, r: 0.8 + Math.random() * 1.8, lucky: 0 };
+  }
+  function seedParts() {
+    const n = Math.round(Math.min(220, Math.max(90, (W * H) / 7000)));
+    parts = Array.from({ length: n }, () => mk(Math.random() * W, Math.random() * H));
+  }
+  function recolour() { parts.forEach((p) => (p.h = hue + (Math.random() - 0.5) * 70)); }
+  function burst(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, s = 1 + Math.random() * 4;
+      parts.push(mk(x, y, Math.cos(a) * s, Math.sin(a) * s));
+    }
+    if (parts.length > 600) parts.splice(0, parts.length - 600);
+  }
+
+  function step() {
+    ctx.fillStyle = 'rgba(7,24,46,0.10)';
+    ctx.fillRect(0, 0, W, H);
+    for (const p of parts) {
+      p.vx = (p.vx + (Math.random() - 0.5) * 0.55) * 0.965;
+      p.vy = (p.vy + (Math.random() - 0.5) * 0.55) * 0.965;
+      const dx = p.x - mouse.x, dy = p.y - mouse.y, d2 = dx * dx + dy * dy;
+      if (d2 < 130 * 130) { const f = 0.6 / Math.max(30, Math.sqrt(d2)); p.vx += dx * f; p.vy += dy * f; }
+      p.x += p.vx; p.y += p.vy;
+      if (p.x < 0) p.x += W; if (p.x > W) p.x -= W;
+      if (p.y < 0) p.y += H; if (p.y > H) p.y -= H;
+      if (!p.lucky && Math.random() < 0.0004) p.lucky = 70;
+      ctx.beginPath();
+      if (p.lucky) {
+        p.lucky--;
+        ctx.fillStyle = `rgba(255,211,107,${0.35 + p.lucky / 100})`;
+        ctx.arc(p.x, p.y, p.r + 2.2, 0, Math.PI * 2);
+      } else {
+        ctx.fillStyle = `hsla(${p.h}, 72%, 66%, .8)`;
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+    }
+  }
+
+  // ---------- live stats: coin flips + monte-carlo pi ----------
+  let flips = 0, last = -1, run = 0, best = 0, inside = 0, darts = 0;
+  const elFlips = document.getElementById('hs-flips');
+  const elStreak = document.getElementById('hs-streak');
+  const elPi = document.getElementById('hs-pi');
+  function simulate(n) {
+    for (let i = 0; i < n; i++) {
+      const f = Math.random() < 0.5 ? 0 : 1;
+      run = f === last ? run + 1 : 1; last = f;
+      if (run > best) best = run;
+      const x = Math.random(), y = Math.random();
+      if (x * x + y * y <= 1) inside++;
+    }
+    flips += n; darts += n;
+    elFlips.textContent = flips.toLocaleString('en');
+    elStreak.textContent = String(best);
+    elPi.textContent = (4 * inside / darts).toFixed(5);
+  }
+
+  // ---------- wire up ----------
+  size(); seedParts();
+  const initial = fromHash() ?? freshSeed();
+  if (fromHash() === null) history.replaceState(null, '', location.pathname + location.search + `#seed=${initial}`);
+  apply(initial);
+
+  document.getElementById('reroll').addEventListener('click', reroll);
+  addEventListener('keydown', (e) => {
+    if ((e.key === 'r' || e.key === 'R') && !e.metaKey && !e.ctrlKey && !e.altKey) reroll();
+  });
+  header.addEventListener('pointermove', (e) => {
+    const b = header.getBoundingClientRect(); mouse.x = e.clientX - b.left; mouse.y = e.clientY - b.top;
+  });
+  header.addEventListener('pointerleave', () => { mouse.x = mouse.y = -9999; });
+  header.addEventListener('click', (e) => {
+    if (e.target.closest('a,button')) return;
+    const b = header.getBoundingClientRect(); burst(e.clientX - b.left, e.clientY - b.top, 45);
+  });
+  addEventListener('resize', () => { size(); });
+
+  if (reduced) {
+    for (let i = 0; i < 40; i++) step();
+    simulate(200000);
+  } else {
+    const loop = () => { step(); simulate(500); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+</script>
+
 <style>
-  .hero { position: relative; overflow: hidden; padding: clamp(90px,15vh,160px) 0 clamp(56px,8vh,96px); }
-  .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; mask-image: linear-gradient(90deg, transparent, #000 25%, #000 75%, transparent); }
+  .hero { position: relative; overflow: hidden; padding: clamp(90px,15vh,160px) 0 clamp(56px,8vh,96px); cursor: crosshair; }
+  .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .75; pointer-events: none; }
   .hero-inner { position: relative; }
   .hero h1 { max-width: 17ch; margin-top: 18px; }
-  .hl { background: linear-gradient(120deg, var(--ice), #fff); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  .hero .lede { max-width: 58ch; margin-top: 8px; }
+  .hl { background: linear-gradient(120deg, var(--ice), #fff); -webkit-background-clip: text; background-clip: text; color: transparent; display: inline-block; min-width: 6ch; }
+  .hero .lede { max-width: 60ch; margin-top: 8px; }
+  .seed { color: #ffd36b; border-bottom: 1px dashed rgba(255,211,107,.5); }
+  .seed:hover { text-decoration: none; color: #fff; }
   .hero-cta { display: flex; flex-wrap: wrap; gap: 12px; margin: 30px 0 0; }
-  .ghost-d { color: #d8e6f5; border-color: #244463; }
-  .ghost-d:hover { border-color: var(--ice); background: rgba(255,255,255,.04); }
+  .ghost-d { color: #d8e6f5; border-color: #244463; background: rgba(7,24,46,.35); cursor: pointer; font: inherit; font-weight: 550; font-size: .96rem; }
+  .ghost-d:hover { border-color: var(--ice); background: rgba(255,255,255,.06); }
   .hero-stats { display: grid; grid-template-columns: repeat(2,1fr); gap: 24px 32px; margin-top: 56px; padding-top: 32px; border-top: 1px solid #1d3a5f; }
-  .hero-stats .stat-num { display: block; font-size: clamp(1.7rem,3.5vw,2.4rem); color: #fff; }
+  .hero-stats .stat-num { display: block; font-size: clamp(1.5rem,3.2vw,2.2rem); color: #fff; font-variant-numeric: tabular-nums; }
   .hero-stats label { display: block; font-size: .82rem; color: #8fa8c4; margin-top: 4px; max-width: 26ch; }
   @media (min-width: 760px) { .hero-stats { grid-template-columns: repeat(4,1fr); } }
 </style>

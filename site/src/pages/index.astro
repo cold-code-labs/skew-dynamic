@@ -2,6 +2,7 @@
 import Base from '../layouts/Base.astro';
 import Nav from '../components/Nav.astro';
 import HeroHome from '../components/HeroHome.astro';
+import LuckLab from '../components/LuckLab.astro';
 import Footer from '../components/Footer.astro';
 import fb from '../data/findings.json';
 
@@ -18,6 +19,20 @@ const lenses = [
   <Nav />
   <HeroHome />
 
+  <!-- TICKER -->
+  <div class="ticker" aria-hidden="true">
+    <div class="ticker-track mono">
+      {[0, 1].map(() => (
+        <span>
+          P(heads) = 0.5 <i>✦</i> E[d6] = 3.5 <i>✦</i> skew = (1−2p)/√(p(1−p)) <i>✦</i> 2⁷⁰ keys <i>✦</i>
+          the coin has no memory <i>✦</i> σ(d6) ≈ 1.708 <i>✦</i> regression to the mean <i>✦</i> π ≈ 4·hits/darts <i>✦</i>
+          1 : 1.18×10²¹ <i>✦</i> the house edge is a moment, not a mood <i>✦</i> fat tails, thin excuses <i>✦</i>
+          N → ∞ <i>✦</i> luck is a sampling mode <i>✦</i>
+        </span>
+      ))}
+    </div>
+  </div>
+
   <!-- THESIS -->
   <section id="thesis">
     <div class="container">
@@ -28,9 +43,9 @@ const lenses = [
           mechanical image of a hidden structure; in others it is a true lottery and no cleverness moves
           the needle. Skew Dynamics is about telling those two cases apart, carefully and in the open.</p>
       </div>
-      <div class="grid grid-2 lenses">
+      <div class="grid grid-2 lenses" data-shuffle>
         {lenses.map((l, i) => (
-          <div class="card lens reveal">
+          <div class="card lens tilt reveal">
             <div class="lens-ix mono">{String(i + 1).padStart(2, '0')}</div>
             <h3>{l.k}</h3>
             <p>{l.d}</p>
@@ -54,7 +69,7 @@ const lenses = [
 
       <div class="grid grid-2 ex-grid">
         <!-- FOOTBALL -->
-        <a class="card ex reveal" href="/football">
+        <a class="card ex tilt reveal" href="/football">
           <div class="ex-top">
             <span class="chip accent">Exercise 01</span>
             <span class="ex-status done">structure found</span>
@@ -73,7 +88,7 @@ const lenses = [
         </a>
 
         <!-- BITCOIN -->
-        <a class="card ex reveal" href="/bitcoin">
+        <a class="card ex tilt reveal" href="/bitcoin">
           <div class="ex-top">
             <span class="chip accent">Exercise 02</span>
             <span class="ex-status live">a true lottery</span>
@@ -91,6 +106,21 @@ const lenses = [
           <span class="ex-go">Open the exercise →</span>
         </a>
       </div>
+    </div>
+  </section>
+
+  <hr class="divider" />
+
+  <!-- LUCK LAB -->
+  <section id="lab">
+    <div class="container">
+      <div class="section-head reveal">
+        <div class="eyebrow">03 · The luck lab</div>
+        <h2>Don’t take my word for it. Roll something.</h2>
+        <p class="lede">Four live experiments, running in your browser right now. Pour balls, draw a Bitcoin key,
+          watch gamblers regress, crack a fortune. Every result is genuinely random — and every one obeys a law.</p>
+      </div>
+      <LuckLab />
     </div>
   </section>
 
@@ -145,7 +175,15 @@ const lenses = [
   .lens p { color: var(--ink-soft); margin: 0; font-size: .96rem; }
 
   .ex-grid { margin-top: 8px; }
-  .ex { padding: 28px 26px; display: flex; flex-direction: column; gap: 6px; transition: transform .14s ease, box-shadow .14s ease, border-color .14s; }
+  .ex { padding: 28px 26px; display: flex; flex-direction: column; gap: 6px; transition: rotate .6s cubic-bezier(.2,.7,.2,1), opacity .7s cubic-bezier(.2,.7,.2,1), transform .14s ease, box-shadow .14s ease, border-color .14s; }
+
+  .ticker { overflow: hidden; background: var(--navy); border-top: 1px solid #1d3a5f; border-bottom: 1px solid #1d3a5f; padding: 11px 0; }
+  .ticker-track { display: flex; width: max-content; animation: tick 60s linear infinite; color: #9fb6cf; font-size: .82rem; white-space: nowrap; }
+  .ticker-track span { padding-right: 18px; }
+  .ticker i { font-style: normal; color: var(--ice); margin: 0 10px; }
+  .ticker:hover .ticker-track { animation-play-state: paused; }
+  @keyframes tick { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) { .ticker-track { animation: none; } }
   .ex:hover { text-decoration: none; transform: translateY(-3px); box-shadow: var(--shadow-lg); border-color: var(--accent-2); }
   .ex-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
   .ex-status { font-family: var(--mono); font-size: .72rem; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; }
