@@ -1,0 +1,179 @@
+---
+// Trial 01 — The field. A live histogram of a skewed distribution.
+// Cursor X sets the skew (left: negative, right: positive). The wordmark shears to the
+// skewness measured from the samples. Click drops a tail event where you clicked.
+---
+<section class="field" id="field" data-trial="01" data-label="the field">
+  <canvas id="field-cv" aria-hidden="true"></canvas>
+
+  <div class="field-inner">
+    <p class="kicker">trial 01 — the field <span class="dot">●</span> a personal research practice by vitor alves</p>
+    <h1 class="wordmark" id="wordmark" aria-label="Skew Dynamics"><span class="w1">skew</span><span class="w2">dynamics</span></h1>
+    <div class="field-row">
+      <p class="claim"><em id="claim-word">Luck</em> has a&nbsp;shape.</p>
+      <p class="field-sub">Notes on randomness, probability, statistics and luck — worked out on real systems where chance is
+        supposed to rule. <strong>Move across the field: you are bending this distribution.</strong> Click anywhere to summon a tail event.</p>
+    </div>
+  </div>
+
+  <div class="readouts" id="readouts">
+    <div><span><i class="nc">γ₁</i> · skewness, measured</span><b id="r-skew">+0.00</b></div>
+    <div><span>samples drawn for you</span><b id="r-n">0</b></div>
+    <div><span>tail events summoned</span><b id="r-tail">0</b></div>
+    <div><span>this universe</span><b id="r-seed">—</b></div>
+  </div>
+</section>
+
+<script>
+  const SD = (window as any).SD;
+  const sec = document.getElementById('field')!;
+  const cv = document.getElementById('field-cv') as HTMLCanvasElement;
+  const ctx = cv.getContext('2d')!;
+  const wm = document.getElementById('wordmark')!;
+  const readouts = document.getElementById('readouts')!;
+  const elSkew = document.getElementById('r-skew')!, elN = document.getElementById('r-n')!, elTail = document.getElementById('r-tail')!;
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const signal = getComputedStyle(document.documentElement).getPropertyValue('--signal').trim() || '#c6ff3d';
+
+  const CLAIMS = ['Luck', 'Chance', 'Noise', 'Fortune', 'Randomness', 'Risk'];
+  document.getElementById('claim-word')!.textContent = CLAIMS[Math.floor(SD.rng() * CLAIMS.length)];
+  document.getElementById('r-seed')!.textContent = `#${SD.seed} · ${SD.colour}`;
+
+  SD.stats.samples = 0; SD.stats.tail = 0;
+  const BINS = 220, LO = -5, HI = 7;
+  const counts = new Float32Array(BINS);
+  let W = 0, H = 0, base = 0, dpr = 1;
+  let target = (SD.rng() - 0.3) * 1.2, s = target, shown = 0, lastMove = -1e9, px = -1, visible = true, frame = 0;
+
+  const gauss = () => { let u = 0; while (!u) u = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * Math.random()); };
+  // standardised (mirrored) lognormal: sv in [-1, 1] → skewness from ≈ −4.8 to ≈ +4.8
+  function draw1(sv: number) {
+    const sg = sv < 0 ? -1 : 1, sig = Math.max(0.03, Math.abs(sv) * 0.9);
+    const e = Math.exp(sig * sig), mean = Math.exp(sig * sig / 2), sd = Math.sqrt((e - 1) * e);
+    return sg * (Math.exp(sig * gauss()) - mean) / sd;
+  }
+  const binOf = (x: number) => Math.floor(((x - LO) / (HI - LO)) * BINS);
+  const valAt = (cx: number) => LO + (cx / W) * (HI - LO);
+
+  function size() {
+    dpr = Math.min(devicePixelRatio || 1, 2);
+    W = sec.clientWidth; H = sec.clientHeight;
+    cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    base = H - readouts.offsetHeight;
+  }
+
+  function sampleFrame(n: number) {
+    const xs = new Float32Array(n); let m1 = 0;
+    for (let i = 0; i < n; i++) {
+      const x = draw1(s); xs[i] = x; m1 += x;
+      const b = binOf(x); if (b >= 0 && b < BINS) counts[b] += 1;
+    }
+    m1 /= n; let m2 = 0, m3 = 0;
+    for (let i = 0; i < n; i++) { const d = xs[i] - m1; m2 += d * d; m3 += d * d * d; }
+    m2 /= n; m3 /= n;
+    SD.stats.samples += n;
+    return m3 / Math.pow(m2, 1.5);
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, W, H);
+    let max = 1; for (let i = 0; i < BINS; i++) if (counts[i] > max) max = counts[i];
+    const top = base * 0.62, bw = W / BINS;
+    for (let i = 0; i < BINS; i++) {
+      const h = (counts[i] / max) * top; if (h < 0.6) continue;
+      ctx.globalAlpha = 0.18 + 0.82 * (h / top);
+      ctx.fillStyle = signal;
+      ctx.fillRect(i * bw, base - h, Math.max(1, bw - 1.2), h);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(239,233,221,.6)'; ctx.lineWidth = 1.2; ctx.beginPath();
+    for (let i = 0; i < BINS; i++) { const x = i * bw + bw / 2, y = base - (counts[i] / max) * top; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); }
+    ctx.stroke();
+    // axis ticks in standard deviations
+    ctx.fillStyle = 'rgba(239,233,221,.38)'; ctx.font = '10px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+    for (let v = -4; v <= 6; v += 2) {
+      const x = ((v - LO) / (HI - LO)) * W;
+      ctx.fillRect(x, base - 6, 1, 6);
+      ctx.fillText((v > 0 ? '+' : '') + v + 'σ', x, base - 12);
+    }
+    if (px >= 0) {
+      ctx.strokeStyle = 'rgba(239,233,221,.32)'; ctx.setLineDash([2, 6]); ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, base); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+
+  function paintReadouts() {
+    elSkew.textContent = (shown >= 0 ? '+' : '−') + Math.abs(shown).toFixed(2);
+    elN.textContent = SD.stats.samples.toLocaleString('en');
+    wm.style.transform = `skewX(${Math.max(-18, Math.min(18, -shown * 3.6)).toFixed(2)}deg)`;
+  }
+
+  function tick(now: number) {
+    if (visible) {
+      if (now - lastMove > 2600) { // nobody steering: the skew wanders on its own (Ornstein–Uhlenbeck)
+        target += -target * 0.004 + (Math.random() - 0.5) * 0.06;
+        target = Math.max(-1, Math.min(1, target));
+      }
+      s += (target - s) * 0.06;
+      for (let i = 0; i < BINS; i++) counts[i] *= 0.965;
+      const g = sampleFrame(1400);
+      if (Number.isFinite(g)) shown += (g - shown) * 0.08;
+      render();
+      if (frame++ % 3 === 0) paintReadouts();
+    }
+    requestAnimationFrame(tick);
+  }
+
+  sec.addEventListener('pointermove', (e) => {
+    const b = sec.getBoundingClientRect(); px = e.clientX - b.left;
+    target = Math.max(-1, Math.min(1, (px / W) * 2 - 1)); lastMove = performance.now();
+  });
+  sec.addEventListener('pointerleave', () => { px = -1; });
+  sec.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('a,button')) return;
+    const b = sec.getBoundingClientRect(), x = valAt(e.clientX - b.left);
+    for (let i = 0; i < 900; i++) { const bi = binOf(x + gauss() * 0.05); if (bi >= 0 && bi < BINS) counts[bi] += 1; }
+    SD.stats.tail++; elTail.textContent = String(SD.stats.tail);
+    if (reduced) render();
+  });
+  new IntersectionObserver(([en]) => { visible = en.isIntersecting; }).observe(sec);
+  addEventListener('resize', () => { size(); if (reduced) render(); });
+
+  size();
+  if (reduced) {
+    s = 0.45;
+    for (let k = 0; k < 30; k++) { for (let i = 0; i < BINS; i++) counts[i] *= 0.965; sampleFrame(1400); }
+    shown = sampleFrame(40000); render(); paintReadouts();
+  } else {
+    requestAnimationFrame(tick);
+  }
+</script>
+
+<style is:global>
+  .field { position: relative; min-height: 100svh; overflow: hidden; background: var(--ink); color: var(--paper);
+    cursor: crosshair; display: flex; flex-direction: column; justify-content: space-between; touch-action: pan-y; }
+  #field-cv { position: absolute; inset: 0; display: block; }
+  .field-inner { position: relative; z-index: 2; padding: clamp(96px, 14vh, 150px) clamp(20px, 4vw, 64px) 0; pointer-events: none; }
+  .field .kicker { font-family: var(--mono2); font-size: .7rem; letter-spacing: .18em; text-transform: uppercase; color: rgba(239,233,221,.58); }
+  .field .kicker .dot { color: var(--signal); margin: 0 6px; }
+  .wordmark { font-family: var(--serif); font-size: clamp(4.4rem, 17vw, 18rem); line-height: .8; letter-spacing: -.05em;
+    margin-top: .12em !important; color: var(--paper); mix-blend-mode: difference; transform-origin: 0 100%;
+    display: flex; flex-wrap: wrap; column-gap: .16em; will-change: transform; }
+  .wordmark .w2 { font-style: italic; }
+  .field-row { display: grid; gap: 18px 56px; margin-top: clamp(22px, 4vh, 40px); max-width: 1180px; }
+  @media (min-width: 900px) { .field-row { grid-template-columns: auto 1fr; align-items: end; } }
+  .claim { font-family: var(--serif); font-size: clamp(2.1rem, 4.6vw, 3.8rem); line-height: 1; white-space: nowrap; }
+  .claim em { color: var(--signal); }
+  .field-sub { max-width: 48ch; color: rgba(239,233,221,.72); font-size: 1rem; line-height: 1.55; }
+  .field-sub strong { color: var(--paper); font-weight: 600; }
+  .readouts { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(2, 1fr); margin-top: 44px; pointer-events: none;
+    border-top: 1px solid rgba(239,233,221,.16); font-family: var(--mono2); }
+  @media (min-width: 760px) { .readouts { grid-template-columns: repeat(4, 1fr); } }
+  .readouts div { padding: 14px clamp(20px, 4vw, 64px) 18px; background: rgba(11,11,12,.72); backdrop-filter: blur(8px);
+    border-right: 1px solid rgba(239,233,221,.08); }
+  .readouts span { display: block; font-size: .62rem; letter-spacing: .16em; text-transform: uppercase; color: rgba(239,233,221,.5); }
+  .readouts b { display: block; font-weight: 500; font-size: clamp(1.05rem, 2.1vw, 1.55rem); color: var(--paper); font-variant-numeric: tabular-nums; margin-top: 3px; }
+  #r-skew { color: var(--signal); }
+  .readouts .nc { font-style: normal; text-transform: none; }
+  .field-sub, .claim { text-shadow: 0 0 18px rgba(11,11,12,.95), 0 0 4px rgba(11,11,12,.9); }
+</style>

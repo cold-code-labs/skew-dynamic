@@ -1,0 +1,158 @@
+---
+// Trial 03 — Two bets. The two exercises as scratch-off tickets.
+import fb from '../../data/findings.json';
+const m = fb.meta;
+const tickets = [
+  {
+    n: '01', state: 'won', stamp: 'won', title: 'Football markets',
+    claim: 'The skew of betting returns is inherited from the sport — not manufactured by the bookmaker.',
+    rows: [
+      ['stake', `${m.n_matches.toLocaleString('en')} matches · ${m.leagues} leagues`],
+      ['window', `${m.date_min.slice(0, 4)}–${m.date_max.slice(0, 4)}`],
+      ['odds', 'unknown before looking'],
+    ],
+    result: 'Won.',
+    resultSub: 'Skewness is the favourite–longshot bias, made literal: a structural invariant, flat for two decades.',
+    href: '/football', cta: 'open exercise 01',
+  },
+  {
+    n: '02', state: 'live', stamp: 'running', title: 'Bitcoin Puzzle #71',
+    claim: 'Find one private key among 2⁷⁰ by luck alone. Prize: about 7.1 BTC.',
+    rows: [
+      ['stake', '8 cores · ~1.2M guesses/s · ≤ 1 GiB'],
+      ['range', '2⁷⁰ … 2⁷¹ − 1'],
+      ['odds', '1 : 1.18×10²¹ per guess'],
+    ],
+    result: 'Still running.',
+    resultSub: 'Zero wins so far. At this rate the expected wait is about 41 million years. Determined anyway.',
+    href: '/bitcoin', cta: 'open exercise 02',
+  },
+];
+---
+<section class="trial ink bets" id="bets" data-trial="03" data-label="two bets">
+  <div class="wrap">
+    <header class="t-head">
+      <p class="t-kick">trial 03 — two bets</p>
+      <h2 class="t-title">I placed two bets on chance. <em>Scratch to see how they went.</em></h2>
+      <p class="t-sub">One bet was that the randomness had a hidden structure. The other is that it has none at all — and I play anyway.</p>
+    </header>
+
+    <div class="tickets">
+      {tickets.map((t) => (
+        <article class="ticket" data-state={t.state}>
+          <div class="tk-perf" aria-hidden="true"></div>
+          <div class="tk-body">
+            <div class="tk-top"><span>skew dynamics · bet № {t.n}</span><span>serial SD-<span class="tk-serial">00000000</span>-{t.n}</span></div>
+            <h3 class="tk-title">{t.title}</h3>
+            <p class="tk-claim">{t.claim}</p>
+            <dl class="tk-rows">
+              {t.rows.map(([k, v]) => (<div><dt>{k}</dt><dd>{v}</dd></div>))}
+            </dl>
+            <div class="tk-scratch">
+              <div class="tk-result"><strong>{t.result}</strong><span>{t.resultSub}</span></div>
+              <canvas class="tk-foil" aria-hidden="true"></canvas>
+            </div>
+            <div class="tk-foot">
+              <button class="tk-reveal" type="button">reveal without scratching</button>
+              <a class="tk-go" href={t.href}>{t.cta} →</a>
+            </div>
+          </div>
+          <div class="tk-stamp" aria-hidden="true">{t.stamp}</div>
+        </article>
+      ))}
+    </div>
+  </div>
+</section>
+
+<script>
+  const SD = (window as any).SD;
+  SD.stats.scratched = 0;
+  const serial = SD.seed.toString(16).toUpperCase().padStart(8, '0');
+
+  document.querySelectorAll<HTMLElement>('.ticket').forEach((tk) => {
+    tk.querySelector('.tk-serial')!.textContent = serial;
+    tk.style.setProperty('--tilt', ((SD.rng() - 0.5) * 5).toFixed(2) + 'deg');
+    const wrap = tk.querySelector<HTMLElement>('.tk-scratch')!;
+    const cv = tk.querySelector<HTMLCanvasElement>('.tk-foil')!;
+    const ctx = cv.getContext('2d', { willReadFrequently: true })!;
+    let done = false, moves = 0, down = false, lastW = 0;
+
+    function paint() {
+      const dpr = Math.min(devicePixelRatio || 1, 2), w = wrap.clientWidth, h = wrap.clientHeight;
+      if (!w || !h) return;
+      lastW = w;
+      cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.globalCompositeOperation = 'source-over';
+      const g = ctx.createLinearGradient(0, 0, w, h);
+      g.addColorStop(0, '#b9b3a7'); g.addColorStop(0.45, '#ece8de'); g.addColorStop(0.55, '#d6d0c4'); g.addColorStop(1, '#a29c90');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < (w * h) / 26; i++) { ctx.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; ctx.fillRect(Math.random() * w, Math.random() * h, 1.4, 1.4); }
+      ctx.fillStyle = 'rgba(11,11,12,.6)'; ctx.font = '500 12px "JetBrains Mono", monospace'; ctx.textAlign = 'center';
+      ctx.fillText('✦  SCRATCH HERE  ✦  SCRATCH HERE  ✦', w / 2, h / 2 + 4);
+    }
+    function check() {
+      const d = ctx.getImageData(0, 0, cv.width, cv.height).data;
+      let clear = 0, tot = 0;
+      for (let i = 3; i < d.length; i += 4 * 37) { tot++; if (d[i] < 40) clear++; }
+      if (tot && clear / tot > 0.42) reveal();
+    }
+    function scratch(x: number, y: number) {
+      if (done) return;
+      ctx.globalCompositeOperation = 'destination-out';
+      ctx.beginPath(); ctx.arc(x, y, 26, 0, Math.PI * 2); ctx.fill();
+      if (++moves % 10 === 0) check();
+    }
+    function reveal() {
+      if (done) return; done = true;
+      cv.classList.add('gone'); tk.classList.add('revealed');
+      SD.stats.scratched++;
+    }
+    const pos = (e: PointerEvent): [number, number] => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    cv.addEventListener('pointerdown', (e) => { down = true; cv.setPointerCapture(e.pointerId); scratch(...pos(e)); });
+    cv.addEventListener('pointermove', (e) => { if (down || e.pointerType === 'mouse') scratch(...pos(e)); });
+    cv.addEventListener('pointerup', () => { down = false; });
+    cv.addEventListener('pointercancel', () => { down = false; });
+    tk.querySelector('.tk-reveal')!.addEventListener('click', reveal);
+    addEventListener('resize', () => { if (!done && wrap.clientWidth !== lastW) paint(); });
+    if (document.fonts) document.fonts.ready.then(() => { if (!done) paint(); });
+    paint();
+  });
+</script>
+
+<style is:global>
+  .bets { background: var(--ink); }
+  .tickets { display: grid; gap: clamp(36px, 5vw, 64px); }
+  @media (min-width: 980px) { .tickets { grid-template-columns: 1fr 1fr; align-items: start; } .ticket:nth-child(2) { margin-top: 90px; } }
+
+  .ticket { position: relative; display: flex; color: var(--ink); background: var(--bone); border-radius: 6px;
+    rotate: var(--tilt, 0deg); transition: rotate .6s cubic-bezier(.2,.7,.2,1); box-shadow: 0 30px 80px rgba(0,0,0,.45); }
+  .ticket:hover { rotate: 0deg; }
+  .tk-perf { width: 34px; flex: 0 0 34px; border-right: 2px dashed rgba(11,11,12,.25);
+    background: radial-gradient(circle at 0 50%, var(--ink) 0 9px, transparent 10px) 0 0 / 34px 28px repeat-y; }
+  .tk-body { flex: 1; padding: 26px clamp(20px, 3vw, 34px) 22px; min-width: 0; }
+  .tk-top { display: flex; justify-content: space-between; gap: 10px; font-family: var(--mono2); font-size: .64rem; letter-spacing: .14em; text-transform: uppercase; color: #6d675d; }
+  .tk-title { font-family: var(--serif); font-size: clamp(2.4rem, 4.6vw, 4rem); line-height: .92; letter-spacing: -.03em; margin: 18px 0 10px !important; }
+  .tk-claim { font-size: 1.02rem; line-height: 1.5; color: #2c2a26; max-width: 44ch; }
+  .tk-rows { margin: 20px 0 18px; display: grid; gap: 0; font-family: var(--mono2); font-size: .76rem; border-top: 1px dashed rgba(11,11,12,.3); }
+  .tk-rows div { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px dashed rgba(11,11,12,.3); }
+  .tk-rows dt { text-transform: uppercase; letter-spacing: .12em; color: #6d675d; }
+  .tk-rows dd { margin: 0; text-align: right; }
+  .tk-scratch { position: relative; min-height: 132px; border-radius: 6px; overflow: hidden; background: var(--ink); color: var(--paper); }
+  .tk-result { padding: 22px 22px 20px; display: grid; gap: 8px; }
+  .tk-result strong { font-family: var(--serif); font-weight: 400; font-size: clamp(2.2rem, 4.2vw, 3.2rem); line-height: .95; color: var(--signal); }
+  .tk-result span { font-size: .92rem; line-height: 1.45; color: rgba(239,233,221,.8); }
+  .tk-foil { position: absolute; inset: 0; cursor: grab; touch-action: none; transition: opacity .8s ease; }
+  .tk-foil.gone { opacity: 0; pointer-events: none; }
+  .tk-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; font-family: var(--mono2); font-size: .74rem; }
+  .tk-reveal { background: none; border: 0; padding: 0; color: #6d675d; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: .7rem; }
+  .ticket.revealed .tk-reveal { visibility: hidden; }
+  .tk-go { font-weight: 700; border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
+  .tk-go:hover { background: var(--ink); color: var(--bone) !important; }
+  .tk-stamp { position: absolute; right: 22px; top: 70px; font-family: var(--mono2); font-weight: 700; font-size: 1.2rem; letter-spacing: .2em; text-transform: uppercase;
+    border: 3px solid currentColor; padding: 6px 14px; border-radius: 4px; opacity: 0; transform: rotate(-14deg) scale(1.8); transition: opacity .35s ease, transform .45s cubic-bezier(.2,1.4,.4,1); pointer-events: none; }
+  .ticket[data-state="won"] .tk-stamp { color: #1c7a3f; }
+  .ticket[data-state="live"] .tk-stamp { color: #b2361c; }
+  .ticket.revealed .tk-stamp { opacity: .85; transform: rotate(-14deg) scale(1); }
+  @media (prefers-reduced-motion: reduce) { .ticket { rotate: none; } .tk-stamp { transition: none; } }
+</style>
